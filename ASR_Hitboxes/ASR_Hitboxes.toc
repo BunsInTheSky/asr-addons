@@ -1,0 +1,12 @@
+## Interface: 30300
+## Title: ASR Hitboxes
+## Notes: Draws each nearby enemy's hitbox, your own body radius, and your melee reach / spell ranges. Display only: no automation, no input, nothing sent to the server.
+## Author: Azeroth Survivors Reborn
+## Version: 1.2.2
+## OptionalDeps: AzerothSurvivors, AzerothSurvivorsAPI
+## SavedVariables: ASR_HitboxesDB
+Radii.lua
+Friends.lua
+Hazards.lua
+Ranges.lua
+Hitboxes.lua
