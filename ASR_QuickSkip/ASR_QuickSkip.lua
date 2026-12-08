@@ -1,8 +1,10 @@
--- ASR Quick Skip 1.0.2 (checked against Azeroth Survivors Reborn 0.8.11; 1.0.1 was 0.8.9 / 0.8.10)
+-- ASR Quick Skip 1.0.3 (checked against Azeroth Survivors Reborn 0.8.11; 1.0.1 was 0.8.9 / 0.8.10)
 --
--- A small movable box with four big buttons:
---   [Skip Level-Up]  [Skip Jewelry Upgrade]     skip the open hand for its gold (same path as the game's X key)
---   [Auto-Skip Jewelry Upgrades] [Store Level-Ups]   the game's two Interface-menu switches, one click each
+-- A compact movable box with four buttons (about half the 1.0.2 width and height):
+--   [Skip Lvl]  [Skip Jewel]     skip the open hand for its gold (same path as the game's X key)
+--   [Auto Jewel] [Store Lvl]    the game's two Interface-menu switches, one click each
+-- Semi-transparent by default (45%). /qskip alpha 0-100, and small - / + on the title row while
+-- unlocked. Mouseover brings the box to full opacity so it stays readable.
 --
 -- What it does NOT do: it never picks a card, rerolls, banishes or moves you. A Skip is sent only when
 -- YOU click the button. It calls AZS_SendCommand("skip"), the same command the official Skip button
@@ -20,15 +22,16 @@
 --   AZS_Setting / AZS_SetSetting / AZS_ApplyUpgradeSettings ("autoSkipJewels")
 
 local ADDON = "ASR_QuickSkip"
-local VERSION = "1.0.2"
+local VERSION = "1.0.3"
 local FRAME_NAME = "ASR_QuickSkipFrame"
 
 local DEFAULTS = {
 	point = "LEFT", relPoint = "LEFT", x = 30, y = 0,
 	locked = false, shown = true, scale = 1,
+	alpha = 45, -- percent, 0-100; 45 is semi-transparent
 }
 
-local BTN_W, BTN_H, GAP, PAD, TITLE_H = 190, 46, 8, 10, 26
+local BTN_W, BTN_H, GAP, PAD, TITLE_H = 92, 22, 2, 3, 13
 local FRAME_W = PAD * 2 + BTN_W * 2 + GAP
 local FRAME_H = TITLE_H + PAD + BTN_H * 2 + GAP + PAD
 
@@ -41,8 +44,8 @@ local BORDER = { 192 / 255, 192 / 255, 192 / 255 }
 local BACKDROP = {
 	bgFile = "Interface\\Buttons\\WHITE8X8",
 	edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-	edgeSize = 14, tile = true, tileSize = 16,
-	insets = { left = 3, right = 3, top = 3, bottom = 3 },
+	edgeSize = 8, tile = true, tileSize = 8,
+	insets = { left = 2, right = 2, top = 2, bottom = 2 },
 }
 
 local db
@@ -50,6 +53,8 @@ local frame, lockButton, titleText
 local skipLevel, skipJewel, autoJewel, storeLevels
 local lockUntil = 0
 local route = "not used yet"
+local hoverCount = 0
+local alphaDown, alphaUp, alphaLabel
 
 local function Chat(msg)
 	local f = DEFAULT_CHAT_FRAME
@@ -97,6 +102,59 @@ local function StoreOn()
 	return _G.AZS_IsStoringLevels() == true
 end
 
+-- --- Opacity -------------------------------------------------------------------------------------
+
+local function ClampAlpha(n)
+	n = tonumber(n)
+	if not n then return nil end
+	n = math.floor(n + 0.5)
+	if n < 0 then n = 0 end
+	if n > 100 then n = 100 end
+	return n
+end
+
+local function StoredAlpha()
+	local n = ClampAlpha(db and db.alpha)
+	if not n then n = DEFAULTS.alpha end
+	return n
+end
+
+local function ApplyOpacity()
+	if not frame or not frame.SetAlpha then return end
+	local a = StoredAlpha() / 100
+	local over
+	if frame.IsMouseOver then
+		over = frame:IsMouseOver() and true or false
+	else
+		over = hoverCount > 0
+	end
+	if over then a = 1 end
+	frame:SetAlpha(a)
+end
+
+local function HoverEnter()
+	hoverCount = hoverCount + 1
+	ApplyOpacity()
+end
+
+local function HoverLeave()
+	hoverCount = hoverCount - 1
+	if hoverCount < 0 then hoverCount = 0 end
+	ApplyOpacity()
+end
+
+local function SetAlphaPercent(n)
+	n = ClampAlpha(n)
+	if not n then return false end
+	db.alpha = n
+	ApplyOpacity()
+	return true
+end
+
+local function NudgeAlpha(delta)
+	SetAlphaPercent(StoredAlpha() + delta)
+end
+
 -- --- Widgets -------------------------------------------------------------------------------------
 
 local function Paint(b)
@@ -126,10 +184,12 @@ local function MakeButton(name, parent, x, y, onClick, tip)
 	b:SetHeight(BTN_H)
 	b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
 	b:SetBackdrop(BACKDROP)
-	b.line1 = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	b.line1:SetPoint("CENTER", b, "CENTER", 0, 8)
+	b.line1 = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	b.line1:SetPoint("CENTER", b, "CENTER", 0, 4)
 	b.line2 = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	b.line2:SetPoint("CENTER", b, "CENTER", 0, -9)
+	b.line2:SetPoint("CENTER", b, "CENTER", 0, -5)
+	if b.line1.SetFont then b.line1:SetFont("Fonts\\FRIZQT__.TTF", 9) end
+	if b.line2.SetFont then b.line2:SetFont("Fonts\\FRIZQT__.TTF", 8) end
 	b:RegisterForClicks("LeftButtonUp")
 	b:SetScript("OnClick", function(self)
 		if not self.disabled then
@@ -138,6 +198,7 @@ local function MakeButton(name, parent, x, y, onClick, tip)
 	end)
 	b:SetScript("OnEnter", function(self)
 		self.hover = true
+		HoverEnter()
 		Paint(self)
 		if GameTooltip and GameTooltip.SetOwner then
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -151,6 +212,7 @@ local function MakeButton(name, parent, x, y, onClick, tip)
 	end)
 	b:SetScript("OnLeave", function(self)
 		self.hover = nil
+		HoverLeave()
 		Paint(self)
 		if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
 	end)
@@ -205,40 +267,48 @@ local function Refresh()
 	local lvlOpen = kind == "spell"
 	skipLevel.disabled = not lvlOpen
 	skipLevel.state = lvlOpen and "ready" or nil
-	skipLevel.line1:SetText("Skip Level-Up")
-	skipLevel.line2:SetText(lvlOpen and string.format("+%d gold", SkipGold()) or "no level-up open")
+	skipLevel.line1:SetText("Skip Lvl")
+	skipLevel.line2:SetText(lvlOpen and string.format("+%d gold", SkipGold()) or "none")
 	Paint(skipLevel)
 
 	local jwlOpen = kind == "jewel"
 	skipJewel.disabled = not jwlOpen
 	skipJewel.state = jwlOpen and "ready" or nil
-	skipJewel.line1:SetText("Skip Jewelry Upgrade")
-	skipJewel.line2:SetText(jwlOpen and string.format("+%d gold", SkipGold()) or "no jewelry offer open")
+	skipJewel.line1:SetText("Skip Jewel")
+	skipJewel.line2:SetText(jwlOpen and string.format("+%d gold", SkipGold()) or "none")
 	Paint(skipJewel)
 
 	local auto = AutoJewelOn()
 	autoJewel.disabled = auto == nil
 	autoJewel.state = auto and "on" or nil
-	autoJewel.line1:SetText("Auto-Skip Jewelry Upgrades")
-	autoJewel.line2:SetText(auto == nil and "not available" or (auto and "ON  -  gold taken, none stored" or "OFF"))
+	autoJewel.line1:SetText("Auto Jewel")
+	autoJewel.line2:SetText(auto == nil and "n/a" or (auto and "ON" or "OFF"))
 	Paint(autoJewel)
 
 	local store = StoreOn()
 	storeLevels.disabled = store == nil
 	storeLevels.state = store and "on" or nil
-	storeLevels.line1:SetText("Store Level-Ups")
+	storeLevels.line1:SetText("Store Lvl")
 	local stored = (type(_G.AZS_GetStoredLevels) == "function") and _G.AZS_GetStoredLevels() or 0
 	if store == nil then
-		storeLevels.line2:SetText("not available")
+		storeLevels.line2:SetText("n/a")
 	elseif store then
-		storeLevels.line2:SetText(stored > 0 and string.format("ON  -  %d stored", stored) or "ON")
+		storeLevels.line2:SetText(stored > 0 and string.format("ON %d", stored) or "ON")
 	else
 		storeLevels.line2:SetText("OFF")
 	end
 	Paint(storeLevels)
 
-	titleText:SetText(db.locked and "ASR Quick Skip  (locked)" or "ASR Quick Skip  -  drag here to move")
+	titleText:SetText(db.locked and "Quick Skip (locked)" or "Quick Skip")
 	lockButton.label:SetText(db.locked and "Unlock" or "Lock")
+	if alphaLabel then
+		alphaLabel:SetText(tostring(StoredAlpha()) .. "%")
+	end
+	local showAlpha = not db.locked
+	if alphaDown then if showAlpha then alphaDown:Show() else alphaDown:Hide() end end
+	if alphaUp then if showAlpha then alphaUp:Show() else alphaUp:Hide() end end
+	if alphaLabel then if showAlpha then alphaLabel:Show() else alphaLabel:Hide() end end
+	ApplyOpacity()
 end
 
 -- --- Placement -----------------------------------------------------------------------------------
@@ -266,8 +336,10 @@ local function Build()
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetBackdrop(BACKDROP)
-	frame:SetBackdropColor(0.02, 0.02, 0.02, 0.88)
+	frame:SetBackdropColor(0.02, 0.02, 0.02, 1)
 	frame:SetBackdropBorderColor(BORDER[1], BORDER[2], BORDER[3], 1)
+	frame:SetScript("OnEnter", HoverEnter)
+	frame:SetScript("OnLeave", HoverLeave)
 	frame:SetScript("OnDragStart", function(self)
 		if not db.locked then
 			self.moving = true
@@ -283,12 +355,13 @@ local function Build()
 	end)
 
 	titleText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	titleText:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -8)
+	titleText:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 1, -3)
+	if titleText.SetFont then titleText:SetFont("Fonts\\FRIZQT__.TTF", 8) end
 
-	lockButton = CreateFrame("Button", nil, frame)
-	lockButton:SetWidth(64)
-	lockButton:SetHeight(18)
-	lockButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD + 2, -5)
+	lockButton = CreateFrame("Button", FRAME_NAME .. "Lock", frame)
+	lockButton:SetWidth(40)
+	lockButton:SetHeight(12)
+	lockButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD, -2)
 	lockButton:SetBackdrop(BACKDROP)
 	lockButton:SetBackdropColor(0.03, 0.03, 0.03, 0.95)
 	lockButton:SetBackdropBorderColor(BORDER[1], BORDER[2], BORDER[3], 1)
@@ -299,7 +372,12 @@ local function Build()
 		db.locked = not db.locked
 		Refresh()
 	end)
+	lockButton:SetScript("OnLeave", function()
+		HoverLeave()
+		if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end
+	end)
 	lockButton:SetScript("OnEnter", function(self)
+		HoverEnter()
 		if GameTooltip and GameTooltip.SetOwner then
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			GameTooltip:SetText(db.locked and "Unlock" or "Lock", 1, 1, 1)
@@ -307,9 +385,43 @@ local function Build()
 			GameTooltip:Show()
 		end
 	end)
-	lockButton:SetScript("OnLeave", function() if GameTooltip and GameTooltip.Hide then GameTooltip:Hide() end end)
 
-	local top = -(TITLE_H + 4)
+	local function TinyButton(name, label, xFromRight)
+		local b = CreateFrame("Button", name, frame)
+		b:SetWidth(12)
+		b:SetHeight(12)
+		b:SetPoint("TOPRIGHT", lockButton, "TOPLEFT", -xFromRight, 0)
+		b:SetBackdrop(BACKDROP)
+		b:SetBackdropColor(0.03, 0.03, 0.03, 1)
+		b:SetBackdropBorderColor(BORDER[1], BORDER[2], BORDER[3], 1)
+		b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b.label:SetText(label)
+		if b.label.SetFont then b.label:SetFont("Fonts\\FRIZQT__.TTF", 9) end
+		b:RegisterForClicks("LeftButtonUp")
+		b:SetScript("OnEnter", HoverEnter)
+		b:SetScript("OnLeave", HoverLeave)
+		return b
+	end
+
+	-- Opacity stepper, shown only while the box is unlocked.
+	alphaUp = TinyButton(FRAME_NAME .. "AlphaUp", "+", 2)
+	alphaLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	alphaLabel:SetPoint("RIGHT", alphaUp, "LEFT", -2, 0)
+	if alphaLabel.SetFont then alphaLabel:SetFont("Fonts\\FRIZQT__.TTF", 8) end
+	alphaDown = TinyButton(FRAME_NAME .. "AlphaDown", "-", 2)
+	alphaDown:ClearAllPoints()
+	alphaDown:SetPoint("RIGHT", alphaLabel, "LEFT", -2, 0)
+	alphaDown:SetScript("OnClick", function()
+		NudgeAlpha(-10)
+		Refresh()
+	end)
+	alphaUp:SetScript("OnClick", function()
+		NudgeAlpha(10)
+		Refresh()
+	end)
+
+	local top = -(TITLE_H + 1)
 	local col2 = PAD + BTN_W + GAP
 	skipLevel = MakeButton(FRAME_NAME .. "SkipLevel", frame, PAD, top, function() PressSkip("spell") end, function(self)
 		if self.disabled then
@@ -357,7 +469,7 @@ end
 -- --- Slash command -------------------------------------------------------------------------------
 
 local function Status()
-	Chat(string.format("v%s. Box %s, %s, scale %.2f.", VERSION, db.shown and "shown" or "hidden", db.locked and "locked" or "unlocked", db.scale))
+	Chat(string.format("v%s. Box %s, %s, scale %.2f, opacity %d%% (mouseover is fully opaque).", VERSION, db.shown and "shown" or "hidden", db.locked and "locked" or "unlocked", db.scale, StoredAlpha()))
 	Chat(string.format("Game hooks: cards frame %s, Skip button %s, Auto-Skip setting %s, Store Level-Ups setting %s.",
 		_G.AZSCardsFrame and "found" or "MISSING",
 		_G.AZSCardsSkip and "found" or "MISSING",
@@ -396,11 +508,23 @@ SlashCmdList["ASRQUICKSKIP"] = function(msg)
 		db.scale = s
 		Place()
 		SavePlace()
+	elseif cmd == "alpha" then
+		if arg == "" then
+			Chat("Opacity is " .. tostring(StoredAlpha()) .. "%. Usage: /qskip alpha 0 to 100.")
+			return
+		end
+		if not SetAlphaPercent(arg) then
+			Chat("Usage: /qskip alpha 0 to 100 (now " .. tostring(StoredAlpha()) .. ").")
+			return
+		end
+		Chat("Opacity " .. tostring(StoredAlpha()) .. "%. Mouseover is fully opaque.")
+		Refresh()
+		return
 	elseif cmd == "status" then
 		Status()
 		return
 	else
-		Chat("/qskip  toggle the box  |  show  |  hide  |  lock  |  unlock  |  scale <0.5-2>  |  reset  |  status")
+		Chat("/qskip  toggle the box  |  show  |  hide  |  lock  |  unlock  |  scale <0.5-2>  |  alpha <0-100>  |  reset  |  status")
 		return
 	end
 	if db.shown then frame:Show() else frame:Hide() end
@@ -420,5 +544,7 @@ loader:SetScript("OnEvent", function(self, event, name)
 		if db[k] == nil then db[k] = v end
 	end
 	if type(db.scale) ~= "number" or db.scale < 0.5 or db.scale > 2 then db.scale = 1 end
+	local a = ClampAlpha(db.alpha)
+	db.alpha = a or DEFAULTS.alpha
 	Build()
 end)

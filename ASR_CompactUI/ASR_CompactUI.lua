@@ -1,4 +1,4 @@
--- ASR Compact UI 1.0.9 (checked against Azeroth Survivors Reborn 0.8.9, 0.8.10 and 0.8.11)
+-- ASR Compact UI 1.0.10 (checked against Azeroth Survivors Reborn 0.8.9, 0.8.10, 0.8.11 and 0.8.14)
 --
 -- One small movable block: buffs on top, your health and experience bars with the six main stats under
 -- them, and kills / gold / event currency underneath. Two more independent blocks show your spells
@@ -62,7 +62,7 @@
 --                no command, mouse-disabled overlay, HookScript for the tooltip only.
 
 local ADDON = "ASR_CompactUI"
-local VERSION = "1.0.9"
+local VERSION = "1.0.10"
 local FRAME_NAME = "ASR_CompactUIFrame"
 
 local DEFAULTS = {
@@ -93,6 +93,7 @@ local SPELL_DEFAULTS = {
 local BUFF, BUFF_GAP, MAX_BUFFS = 26, 3, 12
 local PORT = 40
 local BAR_X, BAR_W, BAR_H, XP_H = 44, 222, 32, 8
+local SHIELD_ALPHA = 0.4   -- see-through shield overlay over the health bar
 local TOP_UNIT = 44
 local UNIT_H = BAR_H + XP_H  -- health + experience, one shared border; the class icon is this tall
 local STAT_COL_W = 74
@@ -596,9 +597,14 @@ local function Build()
 	ui.barBg:SetVertexColor(0, 0, 0, 0.8)
 	ui.bar = Tex(frame, "BORDER", BAR_W, BAR_H, BAR_TEX)
 	ui.bar:SetPoint("TOPLEFT", frame, "TOPLEFT", BAR_X, -TOP_UNIT)
-	ui.shield = Tex(frame, "ARTWORK", 1, 3, WHITE)
-	ui.shield:SetPoint("BOTTOMLEFT", ui.bar, "BOTTOMLEFT", 0, 0)
-	ui.shield:SetVertexColor(0.75, 0.9, 1, 0.95)
+	-- Shield: a see-through light-blue fill laid over the whole health bar (not a thin strip
+	-- above the XP bar), as wide as shield / max health of the bar, capped at the bar width.
+	-- ARTWORK on `frame`, so it is above the health fill (BORDER) and under the text overlay
+	-- frame (a child frame, frame level +8).
+	ui.shield = Tex(frame, "ARTWORK", 1, BAR_H, WHITE)
+	ui.shield:SetPoint("TOPLEFT", ui.bar, "TOPLEFT", 0, 0)
+	ui.shield:SetVertexColor(0.75, 0.9, 1, SHIELD_ALPHA)
+	ui.shield.layer = "ARTWORK"
 	ui.shield:Hide()
 	-- Fixed overlay over the whole bar background (health + XP). The fill textures shrink
 	-- with the value; the name, health numbers and XP text live on this overlay, at a higher
@@ -1107,6 +1113,41 @@ local function AnchoredTo(child, target)
 	return rel == target
 end
 
+
+-- The original ability bar's cooldown swipe is a Cooldown frame (a model on 3.3.5). A model does
+-- not inherit its parent's alpha, so making AzerothSurvivorsActionBar1 and its buttons transparent
+-- leaves the swipe drawn: translucent rounded squares at the bottom left, where that bar sits
+-- (BOTTOMLEFT). AzerothSurvivorsUI skins the swipe with the circular mask
+-- "actionbutton-mask-circular" and, on every SetCooldown, sets the cooldown's own alpha to 0.75,
+-- which is the yellow/olive see-through look. Charge cooldowns (LAB10ChargeCooldownN) are the same
+-- kind of frame. Alpha 0 on those children, plus the SetAlpha hook in Conceal, keeps them
+-- transparent when the game puts 0.75 back. Never Hide() the secure buttons. Our own dash
+-- cooldown (ASR_CompactUIDashCooldown) is not a child of those buttons, so it is left alone.
+-- OverlayFrame is the unnamed child that holds the gold spell-activation glow and the icon border;
+-- it is a normal frame and usually follows the button's alpha, but it is included so a glow that
+-- does not cannot stay visible.
+local function AddButtonCooldownOverlays(add, button, name)
+	if type(name) == "string" and name ~= "" then
+		add(_G[name .. "Cooldown"])
+	end
+	if type(button) ~= "table" then return end
+	add(button.cooldown)
+	add(button.Cooldown)
+	add(button.chargeCooldown)
+	add(button.OverlayFrame)
+	if type(button.GetChildren) == "function" then
+		for _, c in ipairs({ button:GetChildren() }) do
+			add(c)
+		end
+	end
+	for i = 1, 40 do
+		local c = _G["LAB10ChargeCooldown" .. i]
+		if c and type(c.GetParent) == "function" and c:GetParent() == button then
+			add(c)
+		end
+	end
+end
+
 -- the regions that make up one part (looked up on every check: the game builds them late)
 local RESOLVE = {
 	orb = function(add)
@@ -1156,7 +1197,11 @@ local RESOLVE = {
 	end,
 	actions = function(add)
 		add(_G.AzerothSurvivorsActionBar1)
-		for i = 1, 12 do add(_G["AzerothSurvivorsActionBar1Button" .. i]) end
+		for i = 1, 12 do
+			local b = _G["AzerothSurvivorsActionBar1Button" .. i]
+			add(b)
+			AddButtonCooldownOverlays(add, b, "AzerothSurvivorsActionBar1Button" .. i)
+		end
 	end,
 	gold = function(add) add(_G.AzerothSurvivorsSurvivorsResources) end,
 	-- The game's own spell bar (Spells.lua: AZSSpellBar) and the stock action buttons
@@ -1170,7 +1215,9 @@ local RESOLVE = {
 			add(_G[name])
 		end
 		for i = 1, 12 do
-			add(_G["ActionButton" .. i])
+			local ab = _G["ActionButton" .. i]
+			add(ab)
+			AddButtonCooldownOverlays(add, ab, "ActionButton" .. i)
 			add(_G["BonusActionButton" .. i])
 			add(_G["MultiBarBottomLeftButton" .. i])
 			add(_G["MultiBarBottomRightButton" .. i])

@@ -2,7 +2,7 @@
 ## Title: ASR Quick Skip
 ## Notes: A small movable box with big buttons: Skip Level-Up, Skip Jewelry Upgrade, and the game's Auto-Skip Jewelry Upgrades and Store Level-Ups switches. It only presses the game's own buttons and settings; it picks no card for you.
 ## Author: Azeroth Survivors Reborn
-## Version: 1.0.2
+## Version: 1.0.3
 ## Dependencies: AzerothSurvivorsAPI
 ## SavedVariables: ASR_QuickSkipDB
 ASR_QuickSkip.lua

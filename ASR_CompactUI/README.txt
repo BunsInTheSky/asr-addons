@@ -1,4 +1,4 @@
-ASR Compact UI 1.0.9  (checked against Azeroth Survivors Reborn 0.8.9, 0.8.10 and 0.8.11)
+ASR Compact UI 1.0.10  (checked against Azeroth Survivors Reborn 0.8.9, 0.8.10, 0.8.11 and 0.8.14)
 =================================================================================
 
 Three small blocks that keep what you watch most in one place:
@@ -26,8 +26,10 @@ What each part shows
 --------------------
 - Buffs: your buffs with their stack count (bottom right of the icon) and the
   time left (top of the icon, in seconds, e.g. 3.5; minutes from 60 s).
-- Health: your class icon, name and "health | percent". A thin light line along
-  the bottom of the bar is your shield, and "+N" after the numbers when you have one.
+- Health: your class icon, name and "health | percent". When you have a shield, a
+  see-through light-blue fill lies over the health bar, as wide as the shield is
+  compared with your max health (never wider than the bar), and "+N" after the
+  numbers gives the shield amount. The name and numbers stay on top of it.
   To the right of the bars is your Divine Steed / dash (the brown horse when Shift
   is the steed): a square the height of both bars, with a cooldown swipe, the seconds
   left in the middle, and your charges at the bottom right. It dims while a charge
@@ -169,7 +171,11 @@ reversible and remembered per part.
   orb      the big level / experience orb of the game's player frame
   bar      the game's long health / experience bar next to it, with its shield
            and cast overlays
-  actions  the interface pack's round spell action buttons (the spell row)
+  actions  the interface pack's round spell action buttons (the spell row),
+           and their cooldown swipes, charge cooldowns and overlay glow. Those
+           cooldown frames do not fade with the button (on this client a cooldown
+           is a model, and the game sets its alpha back to 0.75 whenever a
+           cooldown starts), so they are made transparent one by one.
   buffs    the game's own buff icons: the player-frame row, the interface pack's
            buff header, and the base BuffFrame / temporary-enchant row
   gold     the gold, cache and event currency (snowball) row by the minimap

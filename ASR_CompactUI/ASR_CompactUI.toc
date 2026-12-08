@@ -2,7 +2,7 @@
 ## Title: ASR Compact UI
 ## Notes: A small movable HUD for Azeroth Survivors Reborn: buffs, health, your spells with cooldowns, the six main stats, kills, gold and the event currency, all in one compact block. Read-only: it never presses, picks or sends anything.
 ## Author: Azeroth Survivors Reborn
-## Version: 1.0.9
+## Version: 1.0.10
 ## Dependencies: AzerothSurvivorsAPI
 ## SavedVariables: ASR_CompactUIDB
 ASR_CompactUI.lua
